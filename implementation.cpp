@@ -304,7 +304,7 @@ void Snake::adjustShieldStartTime(chrono::steady_clock::duration pauseDuration) 
 }
 
 // Game implementation
-Game::Game() : snake(WIDTH / 4, HEIGHT / 2), score(0), gameOver(false), quit(false), 
+Game::Game() : snakes{Snake(WIDTH / 4, HEIGHT / 2)}, score(0), gameOver(false), quit(false), 
              paused(false), foodEaten(0), specialFoodEaten(0), poisonFoodEaten(0), 
              specialFoodActive(false), poisonFoodActive(false), shieldActive(false),
              wallCrash(false), obstaclesActive(false), highScore(0) {
@@ -393,7 +393,7 @@ void Game::spawnFood() {
         food.first = rand() % (WIDTH - 2) + 1;
         food.second = rand() % (HEIGHT - 2) + 1;
         
-        for (const auto& segment : snake.getBody()) {
+        for (const auto& segment : snakes[0].getBody()) {
             if (segment.first == food.first && segment.second == food.second) {
                 occupied = true;
                 break;
@@ -421,7 +421,7 @@ void Game::spawnSpecialFood() {
         specialFood.first = rand() % (WIDTH - 2) + 1;
         specialFood.second = rand() % (HEIGHT - 2) + 1;
         
-        for (const auto& segment : snake.getBody()) {
+        for (const auto& segment : snakes[0].getBody()) {
             if (segment.first == specialFood.first && specialFood.second == specialFood.second) {
                 occupied = true;
                 break;
@@ -455,7 +455,7 @@ void Game::spawnPoisonFood() {
         poisonFood.first = rand() % (WIDTH - 2) + 1;
         poisonFood.second = rand() % (HEIGHT - 2) + 1;
         
-        for (const auto& segment : snake.getBody()) {
+        for (const auto& segment : snakes[0].getBody()) {
             if (segment.first == poisonFood.first && poisonFood.second == poisonFood.second) {
                 occupied = true;
                 break;
@@ -486,7 +486,7 @@ void Game::spawnShield() {
         shield.first = rand() % (WIDTH - 2) + 1;
         shield.second = rand() % (HEIGHT - 2) + 1;
         
-        for (const auto& segment : snake.getBody()) {
+        for (const auto& segment : snakes[0].getBody()) {
             if (segment.first == shield.first && shield.second == shield.second) {
                 occupied = true;
                 break;
@@ -520,7 +520,7 @@ void Game::spawnObstacles() {
             obs.first = rand() % WIDTH;
             obs.second = rand() % HEIGHT;
 
-            for (const auto& segment : snake.getBody()) {
+            for (const auto& segment : snakes[0].getBody()) {
                 if (segment.first == obs.first && segment.second == obs.second) {
                     occupied = true;
                     break;
@@ -587,9 +587,9 @@ void Game::updateShield() {
     }
     
     // Update snake's shield status timer
-    if (snake.hasShield()) {
-        if (snake.getShieldTimeRemaining() <= 0) {
-            snake.deactivateShield();
+    if (snakes[0].hasShield()) {
+        if (snakes[0].getShieldTimeRemaining() <= 0) {
+            snakes[0].deactivateShield();
         }
     }
 }
@@ -606,7 +606,7 @@ void Game::updateObstacles() {
 }
 
 int Game::getGameSpeed() {
-    int speedReduction = min(snake.getLength() * speedDecrement, baseSpeed - minSpeed);
+    int speedReduction = min(snakes[0].getLength() * speedDecrement, baseSpeed - minSpeed);
     int calculatedSpeed = baseSpeed - speedReduction;
     return max(calculatedSpeed, minSpeed);
 }
@@ -631,7 +631,7 @@ int Game::getSpecialFoodTimeRemaining() const {
 
 // ADDED: Calculates remaining time until the next shield spawns
 int Game::getShieldSpawnRemaining() const {
-    if (shieldActive || snake.hasShield()) return 0; // Don't show spawn countdown if a shield is already on the map or active on snake
+    if (shieldActive || snakes[0].hasShield()) return 0; // Don't show spawn countdown if a shield is already on the map or active on snake
     auto now = chrono::steady_clock::now();
     auto timeSinceLastSpawn = chrono::duration_cast<chrono::seconds>(now - lastShieldSpawnTime);
     return max(0, SHIELD_SPAWN_INTERVAL - (int)timeSinceLastSpawn.count());
@@ -676,7 +676,7 @@ void Game::togglePause() {
         lastShieldSpawnTime += pauseDuration;
         
         // 5. Shield Power-up Active on Snake
-        snake.adjustShieldStartTime(pauseDuration);
+        snakes[0].adjustShieldStartTime(pauseDuration);
         
         // 6. Shield Power-up on map (if it hasn't been picked up)
         if (shieldActive) {
@@ -729,7 +729,7 @@ void Game::draw() {
             }
             
             if (!isOccupied) {
-                if (x == snake.getHead().first && y == snake.getHead().second) {
+                if (x == snakes[0].getHead().first && y == snakes[0].getHead().second) {
                     if (gameOver && !wallCrash) {
                         cellContent = SNAKE_HEAD_DEAD;
                     } else {
@@ -749,11 +749,11 @@ void Game::draw() {
                     cellContent = FOOD_EMOJI;
                 }
                 else {
-                    for (size_t i = 1; i < snake.getBody().size(); i++) {
-                        if (x == snake.getBody()[i].first && y == snake.getBody()[i].second) {
+                    for (size_t i = 1; i < snakes[0].getBody().size(); i++) {
+                        if (x == snakes[0].getBody()[i].first && y == snakes[0].getBody()[i].second) {
                             if (gameOver) {
                                 cellContent = SNAKE_BODY_DEAD;
-                            } else if (snake.hasShield() && snake.shouldBlink()) {
+                            } else if (snakes[0].hasShield() && snakes[0].shouldBlink()) {
                                 cellContent = SNAKE_BODY_SHIELD; // Blinking purple when shield active
                             } else {
                                 cellContent = SNAKE_BODY;
@@ -796,7 +796,7 @@ void Game::draw() {
     screen.addToBuffer("High Score: " + to_string(highScore) + " ⭐\n");
     
     // Length
-    screen.addToBuffer("Length: " + to_string(snake.getLength()) + " 📏\n");
+    screen.addToBuffer("Length: " + to_string(snakes[0].getLength()) + " 📏\n");
     
     // Speed
     screen.addToBuffer("Speed: " + to_string(getGameSpeed()) + "ms 🚀\n");
@@ -816,14 +816,14 @@ void Game::draw() {
     // Shield status (Combined logic for active shield and spawn timer)
     string shieldStatus;
     if (paused) {
-        if (snake.hasShield() || shieldActive) {
+        if (snakes[0].hasShield() || shieldActive) {
              shieldStatus = "      PAUSED      "; 
         } else {
              shieldStatus = "      PAUSED      ";
         }
-    } else if (snake.hasShield()) {
+    } else if (snakes[0].hasShield()) {
         // Snake has active shield
-        shieldStatus = "Active " + to_string(snake.getShieldTimeRemaining()) + " s 🛡️     ";
+        shieldStatus = "Active " + to_string(snakes[0].getShieldTimeRemaining()) + " s 🛡️     ";
     } else if (shieldActive) {
         // Shield power-up is on the map (Time on map is SHIELD_DURATION)
         auto now = chrono::steady_clock::now();
@@ -870,13 +870,13 @@ void Game::update() {
     // If paused, timers are stopped via togglePause, but game logic must stop
     if (gameOver || paused) return;
 
-    snake.move();
+    snakes[0].move();
     updateSpecialFood();
     updatePoisonFood(); // New: Update poison food
     updateShield(); // New: Update shield power-up
     updateObstacles();
 
-    pair<int, int> head = snake.getHead();
+    pair<int, int> head = snakes[0].getHead();
 
     // Check Wall Collision (shield doesn't protect from walls)
     if (head.first < 0 || head.first >= WIDTH || 
@@ -895,10 +895,10 @@ void Game::update() {
     }
 
     // Check Self Collision (skip if shield is active)
-    if (!snake.hasShield()) {
-        for (size_t i = 1; i < snake.getBody().size(); i++) {
-            if (head.first == snake.getBody()[i].first && 
-                head.second == snake.getBody()[i].second) {
+    if (!snakes[0].hasShield()) {
+        for (size_t i = 1; i < snakes[0].getBody().size(); i++) {
+            if (head.first == snakes[0].getBody()[i].first && 
+                head.second == snakes[0].getBody()[i].second) {
                 gameOver = true;
                 saveHighScore(); // --- HIGH SCORE ADDITION: Save on game over
                 return;
@@ -907,7 +907,7 @@ void Game::update() {
     }
     
     // Check Obstacle Collision (skip if shield is active)
-    if (obstaclesActive && !snake.hasShield()) {
+    if (obstaclesActive && !snakes[0].hasShield()) {
         for (const auto& obs : obstacles) {
             if (head.first == obs.first && head.second == obs.second) {
                 gameOver = true;
@@ -920,7 +920,7 @@ void Game::update() {
     // Check Food consumption
     if (head.first == food.first && head.second == food.second) {
         score += 10;
-        snake.setGrow(true, 1);
+        snakes[0].setGrow(true, 1);
         foodEaten++;
         spawnFood();
         
@@ -936,7 +936,7 @@ void Game::update() {
     // Check Special Food consumption
     if (specialFoodActive && head.first == specialFood.first && head.second == specialFood.second) {
         score += 30;
-        snake.setGrow(true, 3);
+        snakes[0].setGrow(true, 3);
         specialFoodActive = false;
         specialFoodEaten++;
     }
@@ -946,7 +946,7 @@ void Game::update() {
         score = max(0, score - 30); // Decrease score, but not below 0
         
         // Decrease length by 3 by removing tail segments
-        snake.shrink(3);
+        snakes[0].shrink(3);
         
         poisonFoodActive = false;
         poisonFoodEaten++;
@@ -954,7 +954,7 @@ void Game::update() {
 
     // New: Check Shield Power-up consumption
     if (shieldActive && head.first == shield.first && head.second == shield.second) {
-        snake.activateShield();
+        snakes[0].activateShield();
         shieldActive = false;
     }
 }
@@ -966,10 +966,10 @@ void Game::handleInput() {
         if (ch == 224) {
             ch = InputHandler::getChar();
             switch (ch) {
-                case 72: snake.changeDirection(UP); break;
-                case 80: snake.changeDirection(DOWN); break;
-                case 75: snake.changeDirection(LEFT); break;
-                case 77: snake.changeDirection(RIGHT); break;
+                case 72: snakes[0].changeDirection(UP); break;
+                case 80: snakes[0].changeDirection(DOWN); break;
+                case 75: snakes[0].changeDirection(LEFT); break;
+                case 77: snakes[0].changeDirection(RIGHT); break;
             }
         } 
         else if (ch == 27) {
@@ -979,20 +979,20 @@ void Game::handleInput() {
                     if (InputHandler::isKeyPressed()) {
                         ch = InputHandler::getChar();
                         switch (ch) {
-                            case 65: snake.changeDirection(UP); break;
-                            case 66: snake.changeDirection(DOWN); break;
-                            case 67: snake.changeDirection(RIGHT); break;
-                            case 68: snake.changeDirection(LEFT); break;
+                            case 65: snakes[0].changeDirection(UP); break;
+                            case 66: snakes[0].changeDirection(DOWN); break;
+                            case 67: snakes[0].changeDirection(RIGHT); break;
+                            case 68: snakes[0].changeDirection(LEFT); break;
                         }
                     }
                 }
             }
         } else {
             switch (tolower(ch)) {
-                case 'w': snake.changeDirection(UP); break;
-                case 's': snake.changeDirection(DOWN); break;
-                case 'a': snake.changeDirection(LEFT); break;
-                case 'd': snake.changeDirection(RIGHT); break;
+                case 'w': snakes[0].changeDirection(UP); break;
+                case 's': snakes[0].changeDirection(DOWN); break;
+                case 'a': snakes[0].changeDirection(LEFT); break;
+                case 'd': snakes[0].changeDirection(RIGHT); break;
                 case ' ': togglePause(); break; // New: Spacebar toggles pause
                 case 'q': quit = true; break;
             }
