@@ -50,7 +50,7 @@ public:
 
 class Game {
 private:
-    Snake snake;
+    vector<Snake> snakes;
     pair<int, int> food;
     pair<int, int> specialFood;
     pair<int, int> poisonFood; // New: Poison food
